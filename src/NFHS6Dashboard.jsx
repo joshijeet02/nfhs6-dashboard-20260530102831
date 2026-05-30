@@ -3,6 +3,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   Legend,
   Line,
   LineChart,
@@ -13,977 +14,868 @@ import {
   YAxis,
 } from 'recharts';
 import {
-  AlertCircle,
-  ArrowRight,
-  BarChart3,
+  AlertTriangle,
+  BookOpenCheck,
   CheckCircle2,
+  ChevronRight,
+  CircleHelp,
   Database,
+  Download,
+  ExternalLink,
+  FileWarning,
   Filter,
   Info,
-  LayoutDashboard,
-  Map as MapIcon,
+  Landmark,
+  MapPinned,
   Search,
+  ShieldAlert,
   Sparkles,
-  TrendingDown,
+  Target,
   TrendingUp,
+  UsersRound,
 } from 'lucide-react';
+import nfhsData from './data/nfhs6-policy-data.json';
 
-/**
- * DATASET: ASSEMBLING MASTER DATA
- * High-fidelity extraction from PDF (NFHS-6, NFHS-5) and official external (NFHS-4)
- * Polarity: 'high' = higher is better (e.g., Vaccination); 'low' = lower is better (e.g., Stunting)
- */
-const INDICATOR_METADATA = {
-  tfr: {
-    name: 'Total fertility rate (children per woman)',
-    unit: 'Rate',
-    category: 'Marriage and Fertility',
-    polarity: 'low',
-    isMajor: true,
-    footnote: 'Average number of children a woman would have in her lifetime.',
-  },
-  inst_birth: {
-    name: 'Institutional births (%)',
+const TOPICS = [
+  'All topics',
+  'Social determinants',
+  'Marriage and fertility',
+  'Maternal care',
+  'Child health and nutrition',
+  'NCD risk',
+  "Women's agency and safety",
+];
+
+const INDICATORS = {
+  health_insurance: {
+    name: 'Households covered under a health insurance or financing scheme',
+    short: 'Health insurance coverage',
+    topic: 'Social determinants',
     unit: '%',
-    category: 'Delivery Care',
     polarity: 'high',
-    isMajor: true,
-    footnote: 'Births occurring in a medical facility.',
+    question: 'Which population groups remain outside financial protection, and what explains the enrolment gap?',
   },
-  stunting: {
-    name: 'Children under 5 years who are stunted (%)',
+  women_schooling: {
+    name: 'Women with 10 or more years of schooling',
+    short: "Women's secondary schooling",
+    topic: 'Social determinants',
     unit: '%',
-    category: 'Nutrition',
-    polarity: 'low',
-    isMajor: true,
-    footnote: 'Height-for-age below -2 SD from WHO standards.',
-  },
-  vaccination: {
-    name: 'Children age 12-23 months fully vaccinated (%)',
-    unit: '%',
-    category: 'Child Vaccinations',
     polarity: 'high',
-    isMajor: true,
-    footnote: 'BCG, Measles/MR, and 3 doses each of Polio and DPT/Pentavalent.',
+    question: 'Where are adolescent girls leaving school, and which transitions need district-level follow-up?',
   },
-  schooling: {
-    name: 'Women with 10 or more years of schooling (%)',
+  women_internet: {
+    name: 'Women who have ever used the internet',
+    short: "Women's internet use",
+    topic: 'Social determinants',
     unit: '%',
-    category: 'Characteristics of Adults',
     polarity: 'high',
-    isMajor: true,
-    footnote: 'Proportion of women age 15-49 with secondary education or more.',
-  },
-  electricity: {
-    name: 'Population living in households with electricity (%)',
-    unit: '%',
-    category: 'Population Profile',
-    polarity: 'high',
-    isMajor: false,
-    footnote: 'Percentage of households with power access.',
+    question: 'Is the digital access gap concentrated by rural residence, age, or household resources?',
   },
   child_marriage: {
-    name: 'Women age 20-24 years married before age 18 (%)',
+    name: 'Women age 20-24 years married before age 18',
+    short: 'Child marriage',
+    topic: 'Marriage and fertility',
     unit: '%',
-    category: 'Marriage and Fertility',
     polarity: 'low',
-    isMajor: true,
-    footnote: 'A key indicator of early marriage prevalence.',
+    question: 'Which districts and communities require closer examination of schooling, protection, and marriage timing?',
   },
-  internet: {
-    name: 'Women who have ever used the internet (%)',
+  tfr: {
+    name: 'Total fertility rate',
+    short: 'Total fertility rate',
+    topic: 'Marriage and fertility',
+    unit: 'rate',
+    polarity: 'context',
+    question: 'How should population planning respond to the local age structure and reproductive health context?',
+  },
+  anc4: {
+    name: 'Mothers who had at least 4 antenatal care visits',
+    short: 'At least 4 ANC visits',
+    topic: 'Maternal care',
     unit: '%',
-    category: 'Characteristics of Adults',
     polarity: 'high',
-    isMajor: false,
-    footnote: 'Digital access parity.',
+    question: 'At which point in the care pathway are mothers missing repeat antenatal visits?',
   },
-  anaemia: {
-    name: 'All women age 15-49 years who are anaemic (%)',
+  ifa180: {
+    name: 'Mothers who consumed iron folic acid for 180 days or more during pregnancy',
+    short: 'IFA for 180+ days',
+    topic: 'Maternal care',
     unit: '%',
-    category: 'Maternal Health',
+    polarity: 'high',
+    question: 'Is the bottleneck availability, counselling, adherence, or continuity of antenatal contact?',
+  },
+  institutional_births: {
+    name: 'Institutional births',
+    short: 'Institutional births',
+    topic: 'Maternal care',
+    unit: '%',
+    polarity: 'high',
+    question: 'Where do access, referral, transport, or quality barriers still limit facility delivery?',
+  },
+  vaccination: {
+    name: 'Children age 12-23 months fully vaccinated',
+    short: 'Full vaccination',
+    topic: 'Child health and nutrition',
+    unit: '%',
+    polarity: 'high',
+    question: 'Which doses, districts, and outreach channels explain the remaining immunisation gap?',
+  },
+  adequate_diet: {
+    name: 'Children age 6-23 months receiving an adequate diet',
+    short: 'Adequate child diet',
+    topic: 'Child health and nutrition',
+    unit: '%',
+    polarity: 'high',
+    question: 'What are the local constraints on meal frequency and dietary diversity for young children?',
+  },
+  stunting: {
+    name: 'Children under 5 years who are stunted',
+    short: 'Child stunting',
+    topic: 'Child health and nutrition',
+    unit: '%',
     polarity: 'low',
-    isMajor: true,
-    footnote: 'Hb < 12.0 g/dl for non-pregnant and < 11.0 g/dl for pregnant women.',
+    question: 'Which districts combine persistent stunting with weak maternal care, feeding, water, or sanitation indicators?',
+  },
+  wasting: {
+    name: 'Children under 5 years who are wasted',
+    short: 'Child wasting',
+    topic: 'Child health and nutrition',
+    unit: '%',
+    polarity: 'low',
+    question: 'Where is acute malnutrition concentrated, and what seasonal or service-delivery factors need investigation?',
+  },
+  underweight: {
+    name: 'Children under 5 years who are underweight',
+    short: 'Children underweight',
+    topic: 'Child health and nutrition',
+    unit: '%',
+    polarity: 'low',
+    question: 'Which areas show overlapping chronic and acute nutrition risks requiring deeper district analysis?',
+  },
+  women_overweight: {
+    name: 'Women age 15-49 years who are overweight or obese',
+    short: 'Women overweight or obese',
+    topic: 'NCD risk',
+    unit: '%',
+    polarity: 'low',
+    question: 'How does the nutrition transition vary by urban-rural residence and socioeconomic group?',
+  },
+  women_high_blood_sugar: {
+    name: 'Women with high or very high blood sugar or taking medicine',
+    short: 'High blood sugar among women',
+    topic: 'NCD risk',
+    unit: '%',
+    polarity: 'low',
+    question: 'Where should screening, treatment continuity, and prevention pathways be examined more closely?',
+  },
+  women_hypertension: {
+    name: 'Women with elevated blood pressure or taking medicine',
+    short: 'Hypertension among women',
+    topic: 'NCD risk',
+    unit: '%',
+    polarity: 'low',
+    question: 'Which areas need a closer review of screening, treatment, and primary-care follow-up?',
+  },
+  women_mobile: {
+    name: 'Women having a mobile phone that they themselves use',
+    short: "Women's mobile access",
+    topic: "Women's agency and safety",
+    unit: '%',
+    polarity: 'high',
+    question: 'Where does limited personal phone access constrain information, safety, or digital service delivery?',
+  },
+  spousal_violence: {
+    name: 'Ever-married women age 18-49 who have experienced spousal violence',
+    short: 'Spousal violence',
+    topic: "Women's agency and safety",
+    unit: '%',
+    polarity: 'low',
+    question: 'What survivor-centred, confidential analysis is needed before designing protection and support responses?',
   },
 };
 
-const MASTER_DATA = [
-  { state: 'India', id: 'tfr', n6u: 1.6, n6r: 2.1, n6t: 2.0, n5t: 2.0, n4t: 2.2 },
-  { state: 'India', id: 'inst_birth', n6u: 95.2, n6r: 89.0, n6t: 90.6, n5t: 88.6, n4t: 78.9 },
-  { state: 'India', id: 'stunting', n6u: 23.9, n6r: 30.9, n6t: 29.3, n5t: 35.5, n4t: 38.4 },
-  { state: 'India', id: 'vaccination', n6u: 81.0, n6r: 83.1, n6t: 82.6, n5t: 76.6, n4t: 62.0 },
-  { state: 'India', id: 'schooling', n6u: 61.5, n6r: 39.7, n6t: 46.4, n5t: 41.0, n4t: 35.7 },
-  { state: 'India', id: 'anaemia', n6u: 'NA', n6r: 'NA', n6t: 'NA', n5t: 57.0, n4t: 53.0 },
+const GEOGRAPHIES = nfhsData.geographies;
+const INDIA = GEOGRAPHIES.find((entry) => entry.name === 'India');
+const REGION_COUNT = GEOGRAPHIES.filter((entry) => entry.type !== 'national').length;
 
-  { state: 'Andhra Pradesh', id: 'tfr', n6u: 1.6, n6r: 2.0, n6t: 1.8, n5t: 1.7, n4t: 1.8 },
-  { state: 'Andhra Pradesh', id: 'inst_birth', n6u: 98.4, n6r: 98.4, n6t: 98.4, n5t: 96.5, n4t: 91.6 },
-  { state: 'Andhra Pradesh', id: 'stunting', n6u: 21.7, n6r: 25.8, n6t: 24.6, n5t: 31.2, n4t: 31.4 },
-  { state: 'Andhra Pradesh', id: 'vaccination', n6u: 87.0, n6r: 88.0, n6t: 87.7, n5t: 73.2, n4t: 65.3 },
-
-  { state: 'Bihar', id: 'tfr', n6u: 2.1, n6r: 2.8, n6t: 2.7, n5t: 3.0, n4t: 3.4 },
-  { state: 'Bihar', id: 'inst_birth', n6u: 89.9, n6r: 80.2, n6t: 81.1, n5t: 76.2, n4t: 63.8 },
-  { state: 'Bihar', id: 'stunting', n6u: 32.7, n6r: 35.8, n6t: 35.6, n5t: 42.9, n4t: 48.3 },
-  { state: 'Bihar', id: 'vaccination', n6u: 77.7, n6r: 77.2, n6t: 77.3, n5t: 71.0, n4t: 61.7 },
-
-  { state: 'Kerala', id: 'tfr', n6u: 1.8, n6r: 1.9, n6t: 1.8, n5t: 1.8, n4t: 1.6 },
-  { state: 'Kerala', id: 'inst_birth', n6u: 99.6, n6r: 99.8, n6t: 99.7, n5t: 99.8, n4t: 99.9 },
-  { state: 'Kerala', id: 'stunting', n6u: 18.8, n6r: 21.3, n6t: 20.1, n5t: 23.4, n4t: 19.7 },
-  { state: 'Kerala', id: 'vaccination', n6u: 85.8, n6r: 84.1, n6t: 84.9, n5t: 78.4, n4t: 82.1 },
-];
-
-const STATES = [...new Set(MASTER_DATA.map((entry) => entry.state))];
-const CATEGORIES = ['All Categories', ...new Set(Object.values(INDICATOR_METADATA).map((meta) => meta.category))];
-const ROUND_LABELS = [
-  { key: 'n4t', label: 'NFHS-4' },
-  { key: 'n5t', label: 'NFHS-5' },
-  { key: 'n6t', label: 'NFHS-6' },
-];
-
-const numberFormatter = new Intl.NumberFormat('en-IN', {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 1,
-});
-
-const preciseNumberFormatter = new Intl.NumberFormat('en-IN', {
-  minimumFractionDigits: 1,
-  maximumFractionDigits: 1,
-});
-
-const toNumber = (value) => (value === 'NA' || value === null || value === undefined ? null : Number(value));
-
-const formatMetricValue = (value) => {
-  const numericValue = toNumber(value);
-  return numericValue === null ? 'NA' : preciseNumberFormatter.format(numericValue);
+const valueOf = (metric, key) => metric?.[key]?.value ?? null;
+const qualityOf = (metric, key) => metric?.[key]?.quality ?? 'standard';
+const isNumber = (value) => Number.isFinite(value);
+const formatNumber = (value) => (isNumber(value) ? value.toFixed(1) : 'NA');
+const formatValue = (value, unit) => (isNumber(value) ? `${value.toFixed(1)}${unit === '%' ? '%' : ''}` : 'NA');
+const formatDelta = (value, unit) => {
+  if (!isNumber(value)) return 'NA';
+  const sign = value > 0 ? '+' : '';
+  return `${sign}${value.toFixed(1)}${unit === '%' ? ' pp' : ''}`;
 };
 
-const formatChartValue = (value, unit) => {
-  const numericValue = toNumber(value);
-  if (numericValue === null) return 'NA';
-  return unit === '%' ? `${preciseNumberFormatter.format(numericValue)}%` : preciseNumberFormatter.format(numericValue);
+const compareDirection = (current, reference, polarity) => {
+  if (!isNumber(current) || !isNumber(reference) || polarity === 'context') return null;
+  return polarity === 'high' ? reference - current : current - reference;
 };
 
-const calculateChange = (current, previous) => {
-  const currentValue = toNumber(current);
-  const previousValue = toNumber(previous);
-  if (currentValue === null || previousValue === null) return null;
-  return currentValue - previousValue;
+const trendDirection = (current, previous, polarity) => {
+  if (!isNumber(current) || !isNumber(previous) || polarity === 'context') return null;
+  return polarity === 'high' ? previous - current : current - previous;
 };
 
-const getImprovementStatus = (change, polarity) => {
-  if (change === null) return 'neutral';
-  if (change === 0) return 'neutral';
-  if (polarity === 'high') return change > 0 ? 'good' : 'bad';
-  return change < 0 ? 'good' : 'bad';
+const topicColor = {
+  'Social determinants': 'bg-sky-100 text-sky-800',
+  'Marriage and fertility': 'bg-amber-100 text-amber-800',
+  'Maternal care': 'bg-rose-100 text-rose-800',
+  'Child health and nutrition': 'bg-emerald-100 text-emerald-800',
+  'NCD risk': 'bg-orange-100 text-orange-800',
+  "Women's agency and safety": 'bg-cyan-100 text-cyan-800',
 };
 
-const formatChange = (value, unit) => {
-  if (value === null) return 'No trend';
-  const prefix = value > 0 ? '+' : '';
-  return `${prefix}${preciseNumberFormatter.format(value)}${unit === '%' ? ' pp' : ''}`;
+const qualityBadge = (quality) => {
+  if (quality === 'small_sample') return 'Small sample';
+  if (quality === 'suppressed') return 'Suppressed';
+  return null;
 };
 
-const formatGap = (value, unit) => {
-  if (value === null) return 'NA';
-  return `${preciseNumberFormatter.format(Math.abs(value))}${unit === '%' ? ' pp' : ''}`;
+const signalTone = (entry) => {
+  if (entry.polarity === 'context') return 'neutral';
+  return entry.score > 0 ? 'concern' : 'positive';
 };
 
-const getStatusClasses = (status) => {
-  if (status === 'good') return 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200';
-  if (status === 'bad') return 'bg-rose-50 text-rose-700 ring-1 ring-rose-200';
-  return 'bg-slate-100 text-slate-700 ring-1 ring-slate-200';
+const signalLabel = (entry) => {
+  if (entry.polarity === 'context') return 'Context only';
+  return entry.score > 0 ? 'Investigate' : 'Favourable signal';
 };
 
-const getStatusIcon = (status) => {
-  if (status === 'good') return <CheckCircle2 className="h-3.5 w-3.5" />;
-  if (status === 'bad') return <AlertCircle className="h-3.5 w-3.5" />;
-  return <Info className="h-3.5 w-3.5" />;
-};
-
-const getTrendIcon = (status) => {
-  if (status === 'good') return <TrendingUp className="h-3.5 w-3.5" />;
-  if (status === 'bad') return <TrendingDown className="h-3.5 w-3.5" />;
-  return <Info className="h-3.5 w-3.5" />;
-};
-
-const shortenIndicatorName = (name) =>
-  name
-    .replace('Children age 12-23 months ', '')
-    .replace('Children under 5 years who are ', '')
-    .replace('Women age 20-24 years ', '')
-    .replace('Population living in households with ', '')
-    .replace('Women with 10 or more years of ', '')
-    .replace('All women age 15-49 years who are ', '')
-    .replace(/\s*\(.+\)/, '')
-    .trim();
-
-const matchesSearch = (meta, searchTerm) => {
-  if (!searchTerm) return true;
-  const haystack = [meta.name, meta.category, meta.footnote].join(' ').toLowerCase();
-  return haystack.includes(searchTerm.toLowerCase());
-};
-
-const DashboardTooltip = ({ active, payload, label }) => {
-  if (!active || !payload?.length) return null;
-
+const StatusPill = ({ tone = 'neutral', children }) => {
+  const classes = {
+    concern: 'bg-rose-50 text-rose-700 ring-rose-200',
+    positive: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
+    watch: 'bg-amber-50 text-amber-700 ring-amber-200',
+    neutral: 'bg-stone-100 text-stone-700 ring-stone-200',
+  };
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 shadow-xl backdrop-blur">
-      <div className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">{label}</div>
-      <div className="space-y-1.5">
-        {payload.map((entry) => (
-          <div key={entry.dataKey} className="flex items-center justify-between gap-4 text-sm">
-            <div className="flex items-center gap-2 text-slate-600">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: entry.color }} />
-              <span>{entry.name}</span>
-            </div>
-            <span className="font-semibold text-slate-900">{entry.value ?? 'NA'}</span>
-          </div>
-        ))}
-      </div>
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-extrabold ring-1 ${classes[tone]}`}>
+      {children}
+    </span>
+  );
+};
+
+const Card = ({ children, className = '' }) => (
+  <section className={`rounded-[26px] border border-stone-200/80 bg-white shadow-[0_18px_55px_-36px_rgba(41,37,36,0.36)] ${className}`}>
+    {children}
+  </section>
+);
+
+const ChartTooltip = ({ active, payload, label }) => {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="rounded-2xl border border-stone-200 bg-white/95 px-4 py-3 shadow-xl backdrop-blur">
+      <div className="mb-2 text-xs font-extrabold uppercase tracking-[0.15em] text-stone-400">{label}</div>
+      {payload.map((entry) => (
+        <div key={entry.dataKey} className="flex min-w-[180px] items-center justify-between gap-4 py-1 text-sm">
+          <span className="flex items-center gap-2 text-stone-600">
+            <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: entry.color }} />
+            {entry.name}
+          </span>
+          <strong className="text-stone-900">{formatNumber(entry.value)}</strong>
+        </div>
+      ))}
     </div>
   );
 };
 
 const NFHS6Dashboard = () => {
-  const [selectedState, setSelectedState] = useState('India');
-  const [searchTerm, setSearchTerm] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('All Categories');
-  const [selectedFocusId, setSelectedFocusId] = useState('vaccination');
+  const [selectedGeography, setSelectedGeography] = useState('Bihar');
+  const [selectedIndicator, setSelectedIndicator] = useState('stunting');
+  const [selectedTopic, setSelectedTopic] = useState('All topics');
+  const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
 
-  const deferredSearchTerm = useDeferredValue(searchTerm);
+  const geography = GEOGRAPHIES.find((entry) => entry.name === selectedGeography) || INDIA;
+  const geographyMetrics = geography.indicators;
+  const indicatorMeta = INDICATORS[selectedIndicator];
+  const selectedMetric = geographyMetrics[selectedIndicator];
+  const indiaMetric = INDIA.indicators[selectedIndicator];
 
-  const stateData = useMemo(
-    () => MASTER_DATA.filter((entry) => entry.state === selectedState),
-    [selectedState],
-  );
-  const indiaBenchmark = useMemo(
-    () => MASTER_DATA.filter((entry) => entry.state === 'India'),
-    [],
-  );
+  const filteredIndicatorIds = useMemo(() => {
+    const needle = deferredSearch.trim().toLowerCase();
+    return Object.keys(INDICATORS).filter((id) => {
+      const meta = INDICATORS[id];
+      const topicMatch = selectedTopic === 'All topics' || meta.topic === selectedTopic;
+      const textMatch = !needle || `${meta.name} ${meta.short} ${meta.topic} ${meta.question}`.toLowerCase().includes(needle);
+      return topicMatch && textMatch;
+    });
+  }, [deferredSearch, selectedTopic]);
 
-  const stateDataById = useMemo(
-    () => Object.fromEntries(stateData.map((entry) => [entry.id, entry])),
-    [stateData],
-  );
-  const indiaDataById = useMemo(
-    () => Object.fromEntries(indiaBenchmark.map((entry) => [entry.id, entry])),
-    [indiaBenchmark],
-  );
-
-  const filteredData = useMemo(() => {
-    return stateData
-      .filter((entry) => {
-        const meta = INDICATOR_METADATA[entry.id];
-        const categoryMatch = selectedCategory === 'All Categories' || meta.category === selectedCategory;
-        return categoryMatch && matchesSearch(meta, deferredSearchTerm.trim());
-      })
-      .sort((left, right) => {
-        const leftMeta = INDICATOR_METADATA[left.id];
-        const rightMeta = INDICATOR_METADATA[right.id];
-        if (leftMeta.isMajor !== rightMeta.isMajor) return leftMeta.isMajor ? -1 : 1;
-        return leftMeta.name.localeCompare(rightMeta.name);
-      });
-  }, [deferredSearchTerm, selectedCategory, stateData]);
-
-  const activeFocusId = filteredData.some((entry) => entry.id === selectedFocusId)
-    ? selectedFocusId
-    : filteredData[0]?.id || stateData[0]?.id || 'vaccination';
-
-  const activeFocusMeta = INDICATOR_METADATA[activeFocusId];
-  const activeFocusStateData = stateDataById[activeFocusId];
-  const activeFocusIndiaData = indiaDataById[activeFocusId];
-
-  const focusTrendData = useMemo(() => {
-    return ROUND_LABELS.map((round) => ({
-      round: round.label,
-      stateValue: toNumber(activeFocusStateData?.[round.key]),
-      indiaValue: toNumber(activeFocusIndiaData?.[round.key]),
-    })).filter((entry) => entry.stateValue !== null || entry.indiaValue !== null);
-  }, [activeFocusIndiaData, activeFocusStateData]);
-
-  const comparisonChartData = useMemo(() => {
-    return filteredData
-      .filter((entry) => toNumber(entry.n6t) !== null)
-      .slice(0, 6)
-      .map((entry) => ({
-        indicator: shortenIndicatorName(INDICATOR_METADATA[entry.id].name),
-        fullName: INDICATOR_METADATA[entry.id].name,
-        selectedTotal: toNumber(entry.n6t),
-        indiaTotal: toNumber(indiaDataById[entry.id]?.n6t),
-        urban: toNumber(entry.n6u),
-        rural: toNumber(entry.n6r),
-        total: toNumber(entry.n6t),
-      }));
-  }, [filteredData, indiaDataById]);
-
-  const gapChartData = useMemo(() => {
-    return filteredData
-      .filter((entry) => toNumber(entry.n6u) !== null && toNumber(entry.n6r) !== null)
-      .map((entry) => ({
-        id: entry.id,
-        indicator: shortenIndicatorName(INDICATOR_METADATA[entry.id].name),
-        fullName: INDICATOR_METADATA[entry.id].name,
-        unit: INDICATOR_METADATA[entry.id].unit,
-        urban: toNumber(entry.n6u),
-        rural: toNumber(entry.n6r),
-        gap: Math.abs(toNumber(entry.n6u) - toNumber(entry.n6r)),
-      }))
-      .sort((left, right) => right.gap - left.gap)
-      .slice(0, 6);
-  }, [filteredData]);
-
-  const largestGapIndicator = useMemo(() => {
-    if (!gapChartData.length) return null;
-    return gapChartData[0];
-  }, [gapChartData]);
-
-  const rankedChangeInsights = useMemo(() => {
-    const rankedItems = filteredData
-      .map((entry) => {
-        const meta = INDICATOR_METADATA[entry.id];
-        const change = calculateChange(entry.n6t, entry.n5t);
-        if (change === null) return null;
-
+  const signals = useMemo(() => {
+    return filteredIndicatorIds
+      .map((id) => {
+        const meta = INDICATORS[id];
+        const metric = geographyMetrics[id];
+        const total = valueOf(metric, 'total');
+        const nfhs5 = valueOf(metric, 'nfhs5');
+        const india = valueOf(INDIA.indicators[id], 'total');
+        const benchmarkConcern = geography.type === 'national' ? null : compareDirection(total, india, meta.polarity);
+        const trendConcern = trendDirection(total, nfhs5, meta.polarity);
+        const score = Math.max(0, benchmarkConcern || 0) + Math.max(0, trendConcern || 0) * 1.25;
         return {
-          id: entry.id,
-          change,
-          score: meta.polarity === 'high' ? change : -change,
+          id,
+          ...meta,
+          total,
+          nfhs5,
+          india,
+          benchmarkConcern,
+          change: isNumber(total) && isNumber(nfhs5) ? total - nfhs5 : null,
+          trendConcern,
+          score,
+          quality: qualityOf(metric, 'total'),
         };
       })
-      .filter(Boolean)
-      .sort((left, right) => right.score - left.score);
+      .sort((left, right) => right.score - left.score || left.name.localeCompare(right.name));
+  }, [filteredIndicatorIds, geography.type, geographyMetrics]);
 
-    return {
-      strongestGain: rankedItems.find((entry) => entry.score > 0) || null,
-      biggestConcern: [...rankedItems].reverse().find((entry) => entry.score < 0) || null,
-    };
-  }, [filteredData]);
+  const concernCount = signals.filter((entry) => entry.score > 0).length;
+  const improvingCount = signals.filter((entry) => isNumber(entry.trendConcern) && entry.trendConcern < 0).length;
 
-  const headlineIndicators = useMemo(() => {
-    const candidateSet = filteredData.filter((entry) => INDICATOR_METADATA[entry.id]?.isMajor);
-    if (candidateSet.length) return candidateSet.slice(0, 4);
+  const equityGaps = useMemo(() => {
+    return filteredIndicatorIds
+      .map((id) => {
+        const meta = INDICATORS[id];
+        const metric = geographyMetrics[id];
+        const urban = valueOf(metric, 'urban');
+        const rural = valueOf(metric, 'rural');
+        return {
+          id,
+          ...meta,
+          urban,
+          rural,
+          gap: isNumber(urban) && isNumber(rural) ? Math.abs(urban - rural) : null,
+        };
+      })
+      .filter((entry) => isNumber(entry.gap))
+      .sort((left, right) => right.gap - left.gap);
+  }, [filteredIndicatorIds, geographyMetrics]);
 
-    const fallbackSet = filteredData.length ? filteredData : stateData;
-    return fallbackSet.slice(0, 4);
-  }, [filteredData, stateData]);
+  const largestGap = equityGaps[0];
 
-  const hasActiveFilters = searchTerm.trim() || selectedCategory !== 'All Categories';
+  const trendData = useMemo(() => {
+    return [
+      {
+        round: 'NFHS-5',
+        selected: valueOf(selectedMetric, 'nfhs5'),
+        india: valueOf(indiaMetric, 'nfhs5'),
+      },
+      {
+        round: 'NFHS-6',
+        selected: valueOf(selectedMetric, 'total'),
+        india: valueOf(indiaMetric, 'total'),
+      },
+    ];
+  }, [indiaMetric, selectedMetric]);
+
+  const regionRanking = useMemo(() => {
+    const meta = INDICATORS[selectedIndicator];
+    return GEOGRAPHIES.filter((entry) => entry.type !== 'national')
+      .map((entry) => ({
+        name: entry.name,
+        value: valueOf(entry.indicators[selectedIndicator], 'total'),
+      }))
+      .filter((entry) => isNumber(entry.value))
+      .sort((left, right) => {
+        if (meta.polarity === 'high') return right.value - left.value;
+        return left.value - right.value;
+      });
+  }, [selectedIndicator]);
+
+  const selectedRank = regionRanking.findIndex((entry) => entry.name === geography.name) + 1;
+  const rankingPreview = useMemo(() => {
+    if (!regionRanking.length) return [];
+    const concernOrder = indicatorMeta.polarity === 'high' ? [...regionRanking].reverse() : [...regionRanking].reverse();
+    const rows = concernOrder.slice(0, 7);
+    const selected = regionRanking.find((entry) => entry.name === geography.name);
+    if (selected && !rows.some((entry) => entry.name === selected.name)) rows.push(selected);
+    return rows;
+  }, [geography.name, indicatorMeta.polarity, regionRanking]);
+
+  const exportCsv = () => {
+    const header = ['Indicator', 'Topic', 'Urban NFHS-6', 'Rural NFHS-6', 'Total NFHS-6', 'NFHS-5 total', 'India NFHS-6 total'];
+    const rows = signals.map((entry) => {
+      const metric = geographyMetrics[entry.id];
+      return [
+        entry.name,
+        entry.topic,
+        formatNumber(valueOf(metric, 'urban')),
+        formatNumber(valueOf(metric, 'rural')),
+        formatNumber(valueOf(metric, 'total')),
+        formatNumber(valueOf(metric, 'nfhs5')),
+        formatNumber(valueOf(INDIA.indicators[entry.id], 'total')),
+      ];
+    });
+    const csv = [header, ...rows]
+      .map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(','))
+      .join('\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `nfhs6-${geography.name.toLowerCase().replaceAll(' ', '-')}.csv`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const setFocus = (id) => {
+    setSelectedIndicator(id);
+    document.getElementById('indicator-focus')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(14,116,144,0.10),transparent_28%),radial-gradient(circle_at_top_right,_rgba(245,158,11,0.14),transparent_32%),linear-gradient(180deg,_#f8fafc_0%,_#eef2ff_46%,_#f8fafc_100%)] pb-20 text-slate-900">
-      <header className="sticky top-0 z-50 border-b border-white/60 bg-white/80 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl flex-col gap-6 px-6 py-6">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div className="max-w-3xl">
-              <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-cyan-200 bg-cyan-50 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-cyan-700">
-                <Sparkles className="h-3.5 w-3.5" />
-                Provisional NFHS-6 Explorer
+    <div className="min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(13,148,136,0.10),transparent_30%),radial-gradient(circle_at_top_right,_rgba(217,119,6,0.10),transparent_24%),linear-gradient(180deg,_#fafaf9_0%,_#f5f5f4_100%)] text-stone-900">
+      <header className="border-b border-stone-200/80 bg-[#123a3a] text-white">
+        <div className="mx-auto max-w-7xl px-6 py-8 lg:py-10">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+            <div className="max-w-4xl">
+              <div className="mb-4 flex flex-wrap gap-2">
+                <StatusPill tone="watch">
+                  <FileWarning className="h-3.5 w-3.5" />
+                  Provisional estimates
+                </StatusPill>
+                <span className="rounded-full bg-white/10 px-3 py-1 text-[11px] font-extrabold tracking-wide text-teal-50 ring-1 ring-white/20">
+                  NFHS-6 · 2023-24
+                </span>
               </div>
-              <h1 className="flex items-center gap-3 text-2xl font-black tracking-tight text-slate-900 md:text-3xl">
-                <LayoutDashboard className="h-7 w-7 text-cyan-700" />
-                NFHS-6 Interactive Dashboard (2023-24)
+              <h1 className="font-display text-4xl font-bold leading-tight tracking-tight sm:text-5xl">
+                NFHS-6 Policy Explorer
               </h1>
-              <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">
-                Compare survey rounds, scan urban-rural gaps, and benchmark each state against the India total without leaving a single view.
-              </p>
-              <p className="mt-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-400">
-                Source: IIPS Fact Sheets (Published May 2026)
+              <p className="mt-4 max-w-3xl text-sm leading-7 text-teal-50/90 sm:text-base">
+                A policy-oriented reading of selected NFHS-6 indicators across India, States, and Union Territories.
+                Compare outcomes, spot equity gaps, and identify the questions that deserve deeper district-level investigation.
               </p>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px]">
-              <label className="relative block">
-                <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  placeholder="Search indicators, categories, notes..."
-                  className="w-full rounded-2xl border border-slate-200 bg-white px-11 py-3 text-sm shadow-sm outline-none transition focus:border-cyan-500 focus:ring-4 focus:ring-cyan-100"
-                  onChange={(event) => setSearchTerm(event.target.value)}
-                  value={searchTerm}
-                />
-              </label>
-
-              <label className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm shadow-sm">
-                <Filter className="h-4 w-4 text-slate-400" />
-                <select
-                  className="w-full bg-transparent font-medium text-slate-700 outline-none"
-                  value={selectedCategory}
-                  onChange={(event) => setSelectedCategory(event.target.value)}
-                >
-                  {CATEGORIES.map((category) => (
-                    <option key={category} value={category}>
-                      {category}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-            <div className="flex flex-wrap gap-2">
-              {STATES.map((stateName) => (
-                <button
-                  key={stateName}
-                  type="button"
-                  onClick={() => setSelectedState(stateName)}
-                  className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
-                    selectedState === stateName
-                      ? 'bg-slate-900 text-white shadow-lg shadow-slate-900/10'
-                      : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'
-                  }`}
-                >
-                  {stateName}
-                </button>
-              ))}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-500">
-              <span className="rounded-full bg-white px-3 py-2 ring-1 ring-slate-200">
-                {filteredData.length} indicator{filteredData.length === 1 ? '' : 's'} in view
-              </span>
-              {hasActiveFilters ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchTerm('');
-                    setSelectedCategory('All Categories');
-                  }}
-                  className="rounded-full bg-amber-50 px-3 py-2 text-amber-700 ring-1 ring-amber-200 transition hover:bg-amber-100"
-                >
-                  Reset filters
-                </button>
-              ) : null}
+            <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+              <div className="rounded-2xl bg-white/10 px-4 py-3 ring-1 ring-white/15">
+                <div className="text-2xl font-extrabold">{REGION_COUNT}</div>
+                <div className="mt-1 text-xs text-teal-100">States and UTs</div>
+              </div>
+              <div className="rounded-2xl bg-white/10 px-4 py-3 ring-1 ring-white/15">
+                <div className="text-2xl font-extrabold">{nfhsData.source.selectedIndicatorCount}</div>
+                <div className="mt-1 text-xs text-teal-100">Policy indicators</div>
+              </div>
+              <div className="col-span-2 rounded-2xl bg-white/10 px-4 py-3 ring-1 ring-white/15 sm:col-span-1">
+                <div className="text-2xl font-extrabold">{nfhsData.source.sourceIndicatorCount}</div>
+                <div className="mt-1 text-xs text-teal-100">Indicators in source</div>
+              </div>
             </div>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-6 pt-8">
-        <section className="mb-8 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {headlineIndicators.map((indicator) => {
-            const meta = INDICATOR_METADATA[indicator.id];
-            const changeVsFive = calculateChange(indicator.n6t, indicator.n5t);
-            const status = getImprovementStatus(changeVsFive, meta.polarity);
-            const indiaDelta = selectedState === 'India' ? null : calculateChange(indicator.n6t, indiaDataById[indicator.id]?.n6t);
-            const urbanRuralGap = calculateChange(indicator.n6u, indicator.n6r);
-
-            return (
-              <article
-                key={indicator.id}
-                className="overflow-hidden rounded-[28px] border border-white/70 bg-white/90 p-5 shadow-[0_18px_60px_-36px_rgba(15,23,42,0.45)] backdrop-blur"
-              >
-                <div className="mb-4 flex items-start justify-between gap-3">
-                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-cyan-50 text-cyan-700">
-                    <Info className="h-4 w-4" />
-                  </span>
-                  <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ${getStatusClasses(status)}`}>
-                    {getTrendIcon(status)}
-                    {formatChange(changeVsFive, meta.unit)}
-                  </span>
-                </div>
-
-                <div className="text-xs font-bold uppercase tracking-[0.22em] text-slate-400">{meta.category}</div>
-                <h2 className="mt-2 text-base font-bold leading-6 text-slate-900">{meta.name}</h2>
-                <div className="mt-4 flex items-end gap-2">
-                  <span className="text-4xl font-black tracking-tight text-slate-900">{formatMetricValue(indicator.n6t)}</span>
-                  <span className="pb-1 text-sm font-semibold text-slate-400">{meta.unit}</span>
-                </div>
-
-                <div className="mt-5 grid grid-cols-2 gap-3 text-xs">
-                  <div className="rounded-2xl bg-slate-50 px-3 py-2">
-                    <div className="text-slate-400">NFHS-5</div>
-                    <div className="mt-1 font-bold text-slate-700">{formatMetricValue(indicator.n5t)}</div>
-                  </div>
-                  <div className="rounded-2xl bg-slate-50 px-3 py-2">
-                    <div className="text-slate-400">NFHS-4</div>
-                    <div className="mt-1 font-bold text-slate-700">{formatMetricValue(indicator.n4t)}</div>
-                  </div>
-                </div>
-
-                <div className="mt-4 border-t border-dashed border-slate-200 pt-4 text-xs text-slate-500">
-                  {selectedState === 'India' ? (
-                    <div className="flex items-center justify-between gap-4">
-                      <span>Urban-rural gap</span>
-                      <span className="font-bold text-slate-800">
-                        {formatGap(urbanRuralGap, meta.unit)}
-                      </span>
-                    </div>
-                  ) : (
-                    <div className="flex items-center justify-between gap-4">
-                      <span>Vs India total</span>
-                      <span className="font-bold text-slate-800">
-                        {indiaDelta === null ? 'NA' : formatChange(indiaDelta, meta.unit)}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </article>
-            );
-          })}
-        </section>
-
-        <section className="mb-8 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]">
-          <div className="rounded-[32px] border border-white/70 bg-white/90 p-6 shadow-[0_18px_60px_-36px_rgba(15,23,42,0.45)]">
-            <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <div className="text-xs font-bold uppercase tracking-[0.22em] text-cyan-700">Trend View</div>
-                <h2 className="mt-1 flex items-center gap-2 text-xl font-black tracking-tight text-slate-900">
-                  <TrendingUp className="h-5 w-5 text-cyan-700" />
-                  Longitudinal trend spotlight
-                </h2>
-                <p className="mt-2 text-sm text-slate-500">
-                  Track the selected indicator across NFHS-4, NFHS-5, and NFHS-6, with an India benchmark when applicable.
-                </p>
+      <main className="mx-auto max-w-7xl px-6 py-8">
+        <Card className="mb-6 overflow-hidden">
+          <div className="grid gap-0 lg:grid-cols-[1.35fr_1fr]">
+            <div className="p-6">
+              <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.18em] text-teal-700">
+                <BookOpenCheck className="h-4 w-4" />
+                Evidence guardrails
               </div>
-
-              <label className="flex min-w-[260px] items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
-                <BarChart3 className="h-4 w-4 text-slate-400" />
-                <select
-                  className="w-full bg-transparent font-semibold text-slate-700 outline-none"
-                  value={activeFocusId}
-                  onChange={(event) => setSelectedFocusId(event.target.value)}
-                >
-                  {filteredData.map((entry) => (
-                    <option key={entry.id} value={entry.id}>
-                      {INDICATOR_METADATA[entry.id].name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <h2 className="mt-3 font-display text-2xl font-bold text-stone-900">Use the signals as a starting point, not a verdict.</h2>
+              <p className="mt-3 text-sm leading-7 text-stone-600">
+                NFHS estimates describe population patterns. They can surface where to investigate, but they do not establish causality or replace
+                district analysis, programme monitoring, implementation evidence, or community consultation.
+              </p>
             </div>
-
-            <div className="mb-5 grid gap-4 rounded-3xl bg-slate-50 p-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
-              <div>
-                <div className="text-sm font-bold text-slate-900">{activeFocusMeta?.name}</div>
-                <p className="mt-1 text-xs leading-5 text-slate-500">{activeFocusMeta?.footnote}</p>
+            <div className="grid gap-3 bg-amber-50 p-6 text-sm text-amber-950">
+              <div className="flex gap-3">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                <p>The IIPS fact sheets label NFHS-6 results as provisional and advise caution when sample sizes are smaller.</p>
               </div>
-              <div className="flex flex-wrap gap-2 text-xs font-semibold">
-                <span className="rounded-full bg-white px-3 py-2 text-slate-600 ring-1 ring-slate-200">
-                  {selectedState}: {formatChartValue(activeFocusStateData?.n6t, activeFocusMeta?.unit)}
-                </span>
-                {selectedState !== 'India' ? (
-                  <span className="rounded-full bg-white px-3 py-2 text-amber-700 ring-1 ring-amber-200">
-                    India: {formatChartValue(activeFocusIndiaData?.n6t, activeFocusMeta?.unit)}
-                  </span>
-                ) : null}
+              <div className="flex gap-3">
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                <p>This explorer covers {nfhsData.source.selectedIndicatorCount} selected policy indicators from the {nfhsData.source.sourceIndicatorCount}-indicator source. Manipur is not included in the source fact sheets.</p>
               </div>
-            </div>
-
-            <div className="h-[360px]">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={focusTrendData} margin={{ top: 16, right: 24, left: 0, bottom: 10 }}>
-                  <CartesianGrid stroke="#e2e8f0" strokeDasharray="4 4" vertical={false} />
-                  <XAxis dataKey="round" tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                  <Tooltip content={<DashboardTooltip />} />
-                  <Legend />
-                  {selectedState !== 'India' ? (
-                    <ReferenceLine
-                      y={toNumber(activeFocusIndiaData?.n6t)}
-                      stroke="#f59e0b"
-                      strokeDasharray="4 4"
-                      ifOverflow="extendDomain"
-                      label={{ value: 'India NFHS-6', position: 'insideTopRight', fill: '#92400e', fontSize: 11 }}
-                    />
-                  ) : null}
-                  <Line
-                    type="monotone"
-                    dataKey="stateValue"
-                    name={selectedState}
-                    stroke="#0f766e"
-                    strokeWidth={3}
-                    dot={{ r: 5, strokeWidth: 2, fill: '#ffffff' }}
-                    activeDot={{ r: 6 }}
-                    connectNulls
-                  />
-                  {selectedState !== 'India' ? (
-                    <Line
-                      type="monotone"
-                      dataKey="indiaValue"
-                      name="India"
-                      stroke="#f59e0b"
-                      strokeWidth={3}
-                      strokeDasharray="6 4"
-                      dot={{ r: 4, strokeWidth: 2, fill: '#ffffff' }}
-                      activeDot={{ r: 5 }}
-                      connectNulls
-                    />
-                  ) : null}
-                </LineChart>
-              </ResponsiveContainer>
             </div>
           </div>
+        </Card>
 
-          <div className="grid gap-6">
-            <div className="rounded-[32px] border border-white/70 bg-slate-900 p-6 text-white shadow-[0_18px_60px_-36px_rgba(15,23,42,0.65)]">
-              <div className="text-xs font-bold uppercase tracking-[0.22em] text-cyan-200">Automated readout</div>
-              <h2 className="mt-2 flex items-center gap-2 text-xl font-black tracking-tight">
-                <Sparkles className="h-5 w-5 text-cyan-300" />
-                What stands out
+        <Card className="sticky top-3 z-40 mb-6 p-4 shadow-lg shadow-stone-900/5">
+          <div className="grid gap-3 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1.35fr)_auto]">
+            <label className="flex items-center gap-3 rounded-2xl border border-stone-200 bg-stone-50 px-4 py-3">
+              <MapPinned className="h-4 w-4 shrink-0 text-teal-700" />
+              <select
+                value={selectedGeography}
+                onChange={(event) => setSelectedGeography(event.target.value)}
+                className="w-full bg-transparent text-sm font-bold text-stone-800 outline-none"
+              >
+                {GEOGRAPHIES.map((entry) => (
+                  <option key={entry.name} value={entry.name}>
+                    {entry.name}{entry.type === 'ut' ? ' · UT' : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-3 rounded-2xl border border-stone-200 bg-stone-50 px-4 py-3">
+              <Filter className="h-4 w-4 shrink-0 text-teal-700" />
+              <select
+                value={selectedTopic}
+                onChange={(event) => setSelectedTopic(event.target.value)}
+                className="w-full bg-transparent text-sm font-bold text-stone-800 outline-none"
+              >
+                {TOPICS.map((topic) => <option key={topic}>{topic}</option>)}
+              </select>
+            </label>
+            <label className="flex items-center gap-3 rounded-2xl border border-stone-200 bg-stone-50 px-4 py-3">
+              <Search className="h-4 w-4 shrink-0 text-teal-700" />
+              <input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search indicators or policy questions"
+                className="w-full bg-transparent text-sm text-stone-800 outline-none placeholder:text-stone-400"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={exportCsv}
+              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-teal-700 px-4 py-3 text-sm font-extrabold text-white transition hover:bg-teal-800"
+            >
+              <Download className="h-4 w-4" />
+              Export CSV
+            </button>
+          </div>
+        </Card>
+
+        <section className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <Card className="p-5">
+            <div className="flex items-center justify-between">
+              <div className="text-xs font-extrabold uppercase tracking-[0.16em] text-stone-400">Geography</div>
+              <Landmark className="h-5 w-5 text-teal-700" />
+            </div>
+            <div className="mt-4 text-2xl font-extrabold tracking-tight text-stone-900">{geography.name}</div>
+            <div className="mt-2 text-sm text-stone-500">{geography.type === 'national' ? 'National benchmark' : geography.type === 'ut' ? 'Union Territory' : 'State'}</div>
+          </Card>
+          <Card className="p-5">
+            <div className="flex items-center justify-between">
+              <div className="text-xs font-extrabold uppercase tracking-[0.16em] text-stone-400">Attention signals</div>
+              <ShieldAlert className="h-5 w-5 text-rose-600" />
+            </div>
+            <div className="mt-4 text-3xl font-extrabold tracking-tight text-stone-900">{concernCount}</div>
+            <div className="mt-2 text-sm text-stone-500">Worse than India and/or moving adversely</div>
+          </Card>
+          <Card className="p-5">
+            <div className="flex items-center justify-between">
+              <div className="text-xs font-extrabold uppercase tracking-[0.16em] text-stone-400">Improving indicators</div>
+              <TrendingUp className="h-5 w-5 text-emerald-600" />
+            </div>
+            <div className="mt-4 text-3xl font-extrabold tracking-tight text-stone-900">{improvingCount}</div>
+            <div className="mt-2 text-sm text-stone-500">Moving in a favourable direction since NFHS-5</div>
+          </Card>
+          <Card className="p-5">
+            <div className="flex items-center justify-between">
+              <div className="text-xs font-extrabold uppercase tracking-[0.16em] text-stone-400">Largest urban-rural gap</div>
+              <UsersRound className="h-5 w-5 text-amber-600" />
+            </div>
+            <div className="mt-4 text-3xl font-extrabold tracking-tight text-stone-900">{largestGap ? formatDelta(largestGap.gap, largestGap.unit) : 'NA'}</div>
+            <div className="mt-2 truncate text-sm text-stone-500">{largestGap?.short || 'No comparable value'}</div>
+          </Card>
+        </section>
+
+        <section className="mb-6 grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(360px,0.8fr)]">
+          <Card className="overflow-hidden">
+            <div className="border-b border-stone-200 px-6 py-5">
+              <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.18em] text-rose-700">
+                <Target className="h-4 w-4" />
+                Priority signals for investigation
+              </div>
+              <h2 className="mt-2 font-display text-2xl font-bold">What deserves a closer look in {geography.name}?</h2>
+              <p className="mt-2 text-sm leading-6 text-stone-500">
+                Signals are ordered using a transparent heuristic: distance from the India total plus adverse movement since NFHS-5.
+                The list is a triage aid, not an official ranking.
+              </p>
+            </div>
+            <div className="divide-y divide-stone-100">
+              {signals.slice(0, 7).map((entry) => {
+                return (
+                  <button
+                    key={entry.id}
+                    type="button"
+                    onClick={() => setFocus(entry.id)}
+                    className="grid w-full gap-3 px-6 py-4 text-left transition hover:bg-stone-50 sm:grid-cols-[minmax(0,1fr)_auto]"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-extrabold text-stone-900">{entry.short}</span>
+                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${topicColor[entry.topic]}`}>{entry.topic}</span>
+                        {qualityBadge(entry.quality) ? <StatusPill tone="watch">{qualityBadge(entry.quality)}</StatusPill> : null}
+                      </div>
+                      <div className="mt-2 flex flex-wrap gap-3 text-xs font-semibold text-stone-500">
+                        <span>NFHS-6: <strong className="text-stone-800">{formatValue(entry.total, entry.unit)}</strong></span>
+                        <span>Since NFHS-5: <strong className="text-stone-800">{formatDelta(entry.change, entry.unit)}</strong></span>
+                        {geography.type !== 'national' ? <span>Vs India: <strong className="text-stone-800">{formatDelta(isNumber(entry.total) && isNumber(entry.india) ? entry.total - entry.india : null, entry.unit)}</strong></span> : null}
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 sm:justify-end">
+                      <StatusPill tone={signalTone(entry)}>
+                        {entry.polarity === 'context' ? <Info className="h-3.5 w-3.5" /> : entry.score > 0 ? <AlertTriangle className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
+                        {signalLabel(entry)}
+                      </StatusPill>
+                      <ChevronRight className="h-4 w-4 text-stone-400" />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </Card>
+
+          <Card className="overflow-hidden bg-[#123a3a] text-white">
+            <div className="p-6">
+              <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.18em] text-teal-200">
+                <Sparkles className="h-4 w-4" />
+                Research prompt
+              </div>
+              <h2 className="mt-3 font-display text-3xl font-bold leading-tight">
+                Start with the pattern. Then ask what explains it.
               </h2>
+              <p className="mt-4 text-sm leading-7 text-teal-50/85">
+                {signals[0]?.question || 'Adjust the filters to surface a policy question for the selected indicator set.'}
+              </p>
+            </div>
+            <div className="grid gap-3 border-t border-white/10 bg-white/5 p-6 text-sm">
+              <div className="flex gap-3">
+                <CircleHelp className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                <span>Disaggregate at district level where the indicator is available.</span>
+              </div>
+              <div className="flex gap-3">
+                <CircleHelp className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                <span>Pair survey estimates with programme, facility, and budget evidence.</span>
+              </div>
+              <div className="flex gap-3">
+                <CircleHelp className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
+                <span>Test explanations with local implementers and affected communities.</span>
+              </div>
+            </div>
+          </Card>
+        </section>
 
-              <div className="mt-6 space-y-4">
-                <div className="rounded-3xl bg-white/10 p-4">
-                  <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-300">Largest urban-rural gap</div>
-                  <p className="mt-2 text-sm leading-6 text-slate-100">
-                    {largestGapIndicator ? (
-                      <>
-                        <span className="font-bold">{selectedState}</span> shows its widest divide in{' '}
-                        <span className="font-bold">{largestGapIndicator.fullName}</span>, with a gap of{' '}
-                        <span className="font-bold">
-                          {formatGap(largestGapIndicator.gap, largestGapIndicator.unit)}
-                        </span>
-                        .
-                      </>
-                    ) : (
-                      'There is not enough NFHS-6 urban-rural data in the current view to calculate a gap.'
-                    )}
+        <Card id="indicator-focus" className="mb-6 scroll-mt-28 overflow-hidden">
+          <div className="grid gap-0 xl:grid-cols-[minmax(0,1.3fr)_minmax(360px,0.7fr)]">
+            <div className="p-6">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <div className="text-xs font-extrabold uppercase tracking-[0.18em] text-teal-700">Indicator focus</div>
+                  <h2 className="mt-2 font-display text-3xl font-bold">{indicatorMeta.name}</h2>
+                  <p className="mt-2 text-sm text-stone-500">{indicatorMeta.topic}</p>
+                </div>
+                <label className="rounded-2xl border border-stone-200 bg-stone-50 px-4 py-3">
+                  <select
+                    value={selectedIndicator}
+                    onChange={(event) => setSelectedIndicator(event.target.value)}
+                    className="max-w-[280px] bg-transparent text-sm font-bold text-stone-800 outline-none"
+                  >
+                    {Object.entries(INDICATORS).map(([id, meta]) => <option key={id} value={id}>{meta.short}</option>)}
+                  </select>
+                </label>
+              </div>
+
+              <div className="mt-6 grid gap-4 sm:grid-cols-4">
+                {[
+                  ['Urban', 'urban'],
+                  ['Rural', 'rural'],
+                  ['NFHS-6 total', 'total'],
+                  ['NFHS-5 total', 'nfhs5'],
+                ].map(([label, key]) => (
+                  <div key={key} className="rounded-2xl bg-stone-50 p-4">
+                    <div className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-stone-400">{label}</div>
+                    <div className="mt-2 text-2xl font-extrabold text-stone-900">{formatValue(valueOf(selectedMetric, key), indicatorMeta.unit)}</div>
+                    {qualityBadge(qualityOf(selectedMetric, key)) ? <div className="mt-2 text-[11px] font-bold text-amber-700">{qualityBadge(qualityOf(selectedMetric, key))}</div> : null}
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-8 h-[290px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={trendData} margin={{ top: 18, right: 24, bottom: 8, left: 0 }}>
+                    <CartesianGrid stroke="#e7e5e4" strokeDasharray="4 4" vertical={false} />
+                    <XAxis dataKey="round" tick={{ fill: '#78716c', fontSize: 12 }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fill: '#78716c', fontSize: 12 }} axisLine={false} tickLine={false} />
+                    <Tooltip content={<ChartTooltip />} />
+                    <Legend />
+                    <Line type="monotone" dataKey="selected" name={geography.name} stroke="#0f766e" strokeWidth={4} dot={{ r: 5, fill: '#fff', strokeWidth: 3 }} />
+                    {geography.type !== 'national' ? <Line type="monotone" dataKey="india" name="India" stroke="#d97706" strokeWidth={3} strokeDasharray="6 5" dot={{ r: 4, fill: '#fff', strokeWidth: 2 }} /> : null}
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            <div className="border-t border-stone-200 bg-stone-50 p-6 xl:border-l xl:border-t-0">
+              <div className="text-xs font-extrabold uppercase tracking-[0.18em] text-teal-700">Interpretation notes</div>
+              <div className="mt-4 space-y-4">
+                <div className="rounded-2xl bg-white p-4 ring-1 ring-stone-200">
+                  <div className="text-xs font-extrabold uppercase tracking-[0.12em] text-stone-400">Policy question</div>
+                  <p className="mt-2 text-sm leading-6 text-stone-700">{indicatorMeta.question}</p>
+                </div>
+                <div className="rounded-2xl bg-white p-4 ring-1 ring-stone-200">
+                  <div className="text-xs font-extrabold uppercase tracking-[0.12em] text-stone-400">Benchmark</div>
+                  <div className="mt-3 flex items-end justify-between gap-3">
+                    <div>
+                      <div className="text-2xl font-extrabold">{formatValue(valueOf(indiaMetric, 'total'), indicatorMeta.unit)}</div>
+                      <div className="mt-1 text-xs text-stone-500">India NFHS-6 total</div>
+                    </div>
+                    {geography.type !== 'national' && indicatorMeta.polarity !== 'context' ? (
+                      <StatusPill tone={(compareDirection(valueOf(selectedMetric, 'total'), valueOf(indiaMetric, 'total'), indicatorMeta.polarity) || 0) > 0 ? 'concern' : 'positive'}>
+                        {(compareDirection(valueOf(selectedMetric, 'total'), valueOf(indiaMetric, 'total'), indicatorMeta.polarity) || 0) > 0 ? 'Needs attention' : 'Favourable'}
+                      </StatusPill>
+                    ) : <StatusPill>Context indicator</StatusPill>}
+                  </div>
+                </div>
+                <div className="rounded-2xl bg-white p-4 ring-1 ring-stone-200">
+                  <div className="text-xs font-extrabold uppercase tracking-[0.12em] text-stone-400">Regional position</div>
+                  <div className="mt-2 text-2xl font-extrabold">{geography.type === 'national' ? 'National' : selectedRank ? `${selectedRank} of ${regionRanking.length}` : 'NA'}</div>
+                  <p className="mt-2 text-xs leading-5 text-stone-500">
+                    Rank is directional for this indicator and should not be used as a performance league table.
                   </p>
                 </div>
-
-                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-1">
-                  <div className="rounded-3xl bg-emerald-400/10 p-4">
-                    <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-200">Strongest gain since NFHS-5</div>
-                    <p className="mt-2 text-sm leading-6 text-slate-100">
-                      {rankedChangeInsights.strongestGain ? (
-                        <>
-                          <span className="font-bold">
-                            {INDICATOR_METADATA[rankedChangeInsights.strongestGain.id].name}
-                          </span>{' '}
-                          improved by{' '}
-                          <span className="font-bold">
-                            {formatChange(
-                              rankedChangeInsights.strongestGain.change,
-                              INDICATOR_METADATA[rankedChangeInsights.strongestGain.id].unit,
-                            )}
-                          </span>
-                          .
-                        </>
-                      ) : (
-                        'No comparable NFHS-5 to NFHS-6 change is available in the current slice.'
-                      )}
-                    </p>
-                  </div>
-
-                  <div className="rounded-3xl bg-rose-400/10 p-4">
-                    <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-rose-200">Needs attention</div>
-                    <p className="mt-2 text-sm leading-6 text-slate-100">
-                      {rankedChangeInsights.biggestConcern ? (
-                        <>
-                          <span className="font-bold">
-                            {INDICATOR_METADATA[rankedChangeInsights.biggestConcern.id].name}
-                          </span>{' '}
-                          moved in the wrong direction by{' '}
-                          <span className="font-bold">
-                            {formatChange(
-                              rankedChangeInsights.biggestConcern.change,
-                              INDICATOR_METADATA[rankedChangeInsights.biggestConcern.id].unit,
-                            )}
-                          </span>
-                          .
-                        </>
-                      ) : (
-                        'No indicator in the current slice shows a clear regression versus NFHS-5.'
-                      )}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="rounded-[32px] border border-white/70 bg-white/90 p-6 shadow-[0_18px_60px_-36px_rgba(15,23,42,0.45)]">
-              <h2 className="flex items-center gap-2 text-lg font-black tracking-tight text-slate-900">
-                <MapIcon className="h-5 w-5 text-cyan-700" />
-                Urban-rural snapshot
-              </h2>
-              <p className="mt-2 text-sm text-slate-500">
-                Highest current gaps in the active slice. This replaces the old percentage-position bar, which broke for non-percentage indicators like TFR.
-              </p>
-
-              <div className="mt-5 space-y-4">
-                {gapChartData.length ? (
-                  gapChartData.map((entry) => (
-                    <div key={entry.fullName}>
-                      <div className="mb-2 flex items-center justify-between gap-4">
-                        <div className="min-w-0">
-                          <div className="truncate text-sm font-semibold text-slate-800">{entry.fullName}</div>
-                          <div className="text-[11px] uppercase tracking-[0.18em] text-slate-400">
-                            Gap {formatGap(entry.gap, entry.unit)}
-                          </div>
-                        </div>
-                        <div className="text-right text-xs text-slate-500">
-                          <div>Urban {numberFormatter.format(entry.urban)}</div>
-                          <div>Rural {numberFormatter.format(entry.rural)}</div>
-                        </div>
-                      </div>
-                      <div className="space-y-2">
-                        <div>
-                          <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-slate-500">
-                            <span>Urban</span>
-                            <span>{numberFormatter.format(entry.urban)}</span>
-                          </div>
-                          <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
-                            <div
-                              className="h-full rounded-full bg-cyan-600"
-                              style={{ width: `${Math.min((entry.urban / Math.max(entry.urban, entry.rural, 1)) * 100, 100)}%` }}
-                            />
-                          </div>
-                        </div>
-                        <div>
-                          <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-slate-500">
-                            <span>Rural</span>
-                            <span>{numberFormatter.format(entry.rural)}</span>
-                          </div>
-                          <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
-                            <div
-                              className="h-full rounded-full bg-amber-400"
-                              style={{ width: `${Math.min((entry.rural / Math.max(entry.urban, entry.rural, 1)) * 100, 100)}%` }}
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <div className="rounded-3xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm text-slate-500">
-                    No urban-rural gap data matches the current filters.
-                  </div>
-                )}
               </div>
             </div>
           </div>
-        </section>
+        </Card>
 
-        <section id="comparison-panel" className="mb-8 grid grid-cols-1 gap-6 xl:grid-cols-2">
-          <div className="rounded-[32px] border border-white/70 bg-white/90 p-6 shadow-[0_18px_60px_-36px_rgba(15,23,42,0.45)]">
-            <div className="mb-4">
-              <div className="text-xs font-bold uppercase tracking-[0.22em] text-cyan-700">Benchmark View</div>
-              <h2 className="mt-1 text-xl font-black tracking-tight text-slate-900">
-                {selectedState === 'India' ? 'Urban, rural, and total split' : `${selectedState} vs India on NFHS-6`}
-              </h2>
-              <p className="mt-2 text-sm text-slate-500">
-                {selectedState === 'India'
-                  ? 'Compare total, urban, and rural values within India for the indicators in view.'
-                  : 'See where the selected state is outperforming or lagging the national total in the current slice.'}
-              </p>
-            </div>
-
-            <div className="h-[360px]">
+        <section className="mb-6 grid gap-6 xl:grid-cols-[minmax(0,1.1fr)_minmax(360px,0.9fr)]">
+          <Card className="p-6">
+            <div className="text-xs font-extrabold uppercase tracking-[0.18em] text-teal-700">Cross-region context</div>
+            <h2 className="mt-2 font-display text-2xl font-bold">Regions requiring a closer look</h2>
+            <p className="mt-2 text-sm leading-6 text-stone-500">
+              A directional view for {indicatorMeta.short.toLowerCase()}. Use it to identify follow-up questions, then move to district and programme evidence.
+            </p>
+            <div className="mt-6 h-[340px]">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={comparisonChartData}
-                  layout="vertical"
-                  margin={{ top: 8, right: 18, left: 18, bottom: 8 }}
-                  barCategoryGap={18}
-                >
-                  <CartesianGrid horizontal stroke="#e2e8f0" strokeDasharray="4 4" />
-                  <XAxis type="number" tick={{ fontSize: 12, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                  <YAxis
-                    type="category"
-                    dataKey="indicator"
-                    width={118}
-                    tick={{ fontSize: 12, fill: '#475569' }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <Tooltip content={<DashboardTooltip />} />
-                  <Legend />
-                  {selectedState === 'India' ? (
-                    <>
-                      <Bar dataKey="urban" name="Urban" fill="#0f766e" radius={[0, 8, 8, 0]} />
-                      <Bar dataKey="rural" name="Rural" fill="#f59e0b" radius={[0, 8, 8, 0]} />
-                      <Bar dataKey="total" name="Total" fill="#1d4ed8" radius={[0, 8, 8, 0]} />
-                    </>
-                  ) : (
-                    <>
-                      <Bar dataKey="selectedTotal" name={selectedState} fill="#0f766e" radius={[0, 8, 8, 0]} />
-                      <Bar dataKey="indiaTotal" name="India" fill="#f59e0b" radius={[0, 8, 8, 0]} />
-                    </>
-                  )}
+                <BarChart data={rankingPreview} layout="vertical" margin={{ top: 0, right: 22, bottom: 0, left: 12 }}>
+                  <CartesianGrid stroke="#e7e5e4" strokeDasharray="4 4" horizontal={false} />
+                  <XAxis type="number" tick={{ fill: '#78716c', fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <YAxis type="category" dataKey="name" width={130} tick={{ fill: '#57534e', fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <Tooltip content={<ChartTooltip />} />
+                  <ReferenceLine x={valueOf(indiaMetric, 'total')} stroke="#d97706" strokeDasharray="5 5" label={{ value: 'India', position: 'insideTopRight', fill: '#92400e', fontSize: 11 }} />
+                  <Bar dataKey="value" name={indicatorMeta.short} radius={[0, 7, 7, 0]}>
+                    {rankingPreview.map((entry) => <Cell key={entry.name} fill={entry.name === geography.name ? '#0f766e' : '#a8a29e'} />)}
+                  </Bar>
                 </BarChart>
               </ResponsiveContainer>
             </div>
-          </div>
+          </Card>
 
-          <div className="rounded-[32px] border border-white/70 bg-white/90 p-6 shadow-[0_18px_60px_-36px_rgba(15,23,42,0.45)]">
-            <div className="mb-4">
-              <div className="text-xs font-bold uppercase tracking-[0.22em] text-cyan-700">Indicator Context</div>
-              <h2 className="mt-1 text-xl font-black tracking-tight text-slate-900">Why this metric matters</h2>
-              <p className="mt-2 text-sm text-slate-500">
-                Use the spotlight indicator to keep the narrative grounded while you compare the rest of the dashboard.
-              </p>
-            </div>
-
-            <div className="rounded-[28px] bg-slate-900 p-6 text-white">
-              <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-cyan-200">Focus indicator</div>
-              <h3 className="mt-2 text-2xl font-black tracking-tight">{activeFocusMeta?.name}</h3>
-              <p className="mt-4 text-sm leading-6 text-slate-200">{activeFocusMeta?.footnote}</p>
-
-              <div className="mt-6 grid gap-4 sm:grid-cols-2">
-                <div className="rounded-3xl bg-white/10 p-4">
-                  <div className="text-[11px] uppercase tracking-[0.18em] text-slate-300">NFHS-6 total</div>
-                  <div className="mt-2 text-3xl font-black">{formatMetricValue(activeFocusStateData?.n6t)}</div>
-                  <div className="mt-1 text-sm text-slate-300">{activeFocusMeta?.unit}</div>
-                </div>
-                <div className="rounded-3xl bg-white/10 p-4">
-                  <div className="text-[11px] uppercase tracking-[0.18em] text-slate-300">Change vs NFHS-5</div>
-                  <div className="mt-2 flex items-center gap-2 text-2xl font-black">
-                    {getStatusIcon(
-                      getImprovementStatus(
-                        calculateChange(activeFocusStateData?.n6t, activeFocusStateData?.n5t),
-                        activeFocusMeta?.polarity,
-                      ),
-                    )}
-                    {formatChange(
-                      calculateChange(activeFocusStateData?.n6t, activeFocusStateData?.n5t),
-                      activeFocusMeta?.unit,
-                    )}
+          <Card className="p-6">
+            <div className="text-xs font-extrabold uppercase tracking-[0.18em] text-teal-700">Urban-rural lens</div>
+            <h2 className="mt-2 font-display text-2xl font-bold">Largest gaps in {geography.name}</h2>
+            <p className="mt-2 text-sm leading-6 text-stone-500">
+              Residence gaps are prompts for disaggregation. They do not identify the underlying mechanism by themselves.
+            </p>
+            <div className="mt-5 space-y-4">
+              {equityGaps.slice(0, 6).map((entry) => (
+                <button key={entry.id} type="button" onClick={() => setFocus(entry.id)} className="block w-full text-left">
+                  <div className="flex items-center justify-between gap-3 text-xs">
+                    <span className="truncate font-extrabold text-stone-700">{entry.short}</span>
+                    <span className="shrink-0 font-extrabold text-teal-700">{formatDelta(entry.gap, entry.unit)}</span>
                   </div>
-                  <div className="mt-1 text-sm text-slate-300">
-                    {selectedState === 'India'
-                      ? 'Improvement direction uses the indicator polarity.'
-                      : `Against India: ${formatChange(
-                          calculateChange(activeFocusStateData?.n6t, activeFocusIndiaData?.n6t),
-                          activeFocusMeta?.unit,
-                        )}`}
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <div className="rounded-full bg-sky-100 px-3 py-1.5 text-[11px] font-bold text-sky-800">Urban {formatValue(entry.urban, entry.unit)}</div>
+                    <div className="rounded-full bg-amber-100 px-3 py-1.5 text-[11px] font-bold text-amber-800">Rural {formatValue(entry.rural, entry.unit)}</div>
                   </div>
-                </div>
-              </div>
-
-              <a
-                href="#comparison-panel"
-                className="mt-6 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-bold text-slate-900 transition hover:bg-cyan-50"
-              >
-                Jump to comparison view
-                <ArrowRight className="h-4 w-4" />
-              </a>
+                </button>
+              ))}
             </div>
-          </div>
+          </Card>
         </section>
 
-        <section className="overflow-hidden rounded-[32px] border border-white/70 bg-white/90 shadow-[0_18px_60px_-36px_rgba(15,23,42,0.45)]">
-          <div className="flex flex-col gap-3 border-b border-slate-200/70 bg-slate-50/70 px-6 py-5 lg:flex-row lg:items-center lg:justify-between">
+        <Card className="mb-6 overflow-hidden">
+          <div className="flex flex-col gap-3 border-b border-stone-200 px-6 py-5 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <div className="text-xs font-bold uppercase tracking-[0.22em] text-slate-400">Explorer Table</div>
-              <h2 className="mt-1 text-lg font-black tracking-tight text-slate-900">Complete indicator explorer</h2>
+              <div className="text-xs font-extrabold uppercase tracking-[0.18em] text-teal-700">Data table</div>
+              <h2 className="mt-2 font-display text-2xl font-bold">Selected policy indicator explorer</h2>
             </div>
-            <div className="flex flex-wrap gap-2 text-xs font-semibold">
-              <span className="rounded-full bg-white px-3 py-2 text-slate-600 ring-1 ring-slate-200">
-                {selectedCategory}
-              </span>
-              <span className="rounded-full bg-white px-3 py-2 text-slate-600 ring-1 ring-slate-200">
-                Search: {searchTerm.trim() || 'None'}
-              </span>
-            </div>
+            <div className="text-xs font-semibold text-stone-500">{signals.length} indicators in current view</div>
           </div>
-
           <div className="overflow-x-auto">
             <table className="min-w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-slate-200 bg-white text-xs uppercase tracking-[0.18em] text-slate-400">
-                  <th className="px-6 py-4 font-semibold">Indicator</th>
-                  <th className="px-4 py-4 font-semibold">Urban</th>
-                  <th className="px-4 py-4 font-semibold">Rural</th>
-                  <th className="bg-cyan-50/70 px-4 py-4 font-semibold text-cyan-800">NFHS-6</th>
-                  <th className="px-4 py-4 font-semibold">NFHS-5</th>
-                  <th className="px-4 py-4 font-semibold">NFHS-4</th>
-                  <th className="px-4 py-4 font-semibold">
-                    {selectedState === 'India' ? 'Gap' : 'Vs India'}
-                  </th>
-                  <th className="px-4 py-4 text-center font-semibold">Trend</th>
+                <tr className="border-b border-stone-200 bg-stone-50 text-[11px] font-extrabold uppercase tracking-[0.12em] text-stone-500">
+                  <th className="px-6 py-4">Indicator</th>
+                  <th className="px-4 py-4">Urban</th>
+                  <th className="px-4 py-4">Rural</th>
+                  <th className="px-4 py-4">NFHS-6</th>
+                  <th className="px-4 py-4">NFHS-5</th>
+                  <th className="px-4 py-4">Change</th>
+                  <th className="px-4 py-4">Vs India</th>
+                  <th className="px-4 py-4">Signal</th>
                 </tr>
               </thead>
-              <tbody>
-                {filteredData.length ? (
-                  filteredData.map((entry) => {
-                    const meta = INDICATOR_METADATA[entry.id];
-                    const changeVsFive = calculateChange(entry.n6t, entry.n5t);
-                    const status = getImprovementStatus(changeVsFive, meta.polarity);
-                    const benchmarkValue =
-                      selectedState === 'India'
-                        ? calculateChange(entry.n6u, entry.n6r)
-                        : calculateChange(entry.n6t, indiaDataById[entry.id]?.n6t);
-
-                    return (
-                      <tr key={entry.id} className="border-b border-slate-100 transition hover:bg-slate-50/80">
-                        <td className="px-6 py-4">
-                          <div className="font-semibold text-slate-800">{meta.name}</div>
-                          <div className="mt-1 text-[11px] uppercase tracking-[0.14em] text-slate-400">{meta.category}</div>
-                        </td>
-                        <td className="px-4 py-4 font-medium text-slate-600">{formatMetricValue(entry.n6u)}</td>
-                        <td className="px-4 py-4 font-medium text-slate-600">{formatMetricValue(entry.n6r)}</td>
-                        <td className="bg-cyan-50/70 px-4 py-4 font-black text-cyan-900">{formatMetricValue(entry.n6t)}</td>
-                        <td className="px-4 py-4 text-slate-500">{formatMetricValue(entry.n5t)}</td>
-                        <td className="px-4 py-4 text-slate-400">{formatMetricValue(entry.n4t)}</td>
-                        <td className="px-4 py-4 font-semibold text-slate-700">
-                          {selectedState === 'India'
-                            ? formatGap(benchmarkValue, meta.unit)
-                            : formatChange(benchmarkValue, meta.unit)}
-                        </td>
-                        <td className="px-4 py-4 text-center">
-                          <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ${getStatusClasses(status)}`}>
-                            {getStatusIcon(status)}
-                            {formatChange(changeVsFive, meta.unit)}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })
-                ) : (
-                  <tr>
-                    <td colSpan={8} className="px-6 py-14 text-center">
-                      <div className="mx-auto max-w-md rounded-[28px] border border-dashed border-slate-200 bg-slate-50 px-6 py-10">
-                        <div className="text-lg font-bold text-slate-900">No indicators match the current filters</div>
-                        <p className="mt-2 text-sm leading-6 text-slate-500">
-                          Try clearing the search term or switching back to all categories to widen the view.
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSearchTerm('');
-                            setSelectedCategory('All Categories');
-                          }}
-                          className="mt-5 rounded-full bg-slate-900 px-4 py-2 text-sm font-bold text-white transition hover:bg-slate-800"
-                        >
-                          Reset filters
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                )}
+              <tbody className="divide-y divide-stone-100">
+                {signals.map((entry) => {
+                  const metric = geographyMetrics[entry.id];
+                  const quality = qualityBadge(qualityOf(metric, 'total'));
+                  return (
+                    <tr key={entry.id} className="cursor-pointer transition hover:bg-stone-50" onClick={() => setFocus(entry.id)}>
+                      <td className="min-w-[280px] px-6 py-4">
+                        <div className="font-extrabold text-stone-800">{entry.short}</div>
+                        <div className="mt-1 text-xs text-stone-500">{entry.topic}</div>
+                      </td>
+                      <td className="px-4 py-4 font-semibold text-stone-600">{formatValue(valueOf(metric, 'urban'), entry.unit)}</td>
+                      <td className="px-4 py-4 font-semibold text-stone-600">{formatValue(valueOf(metric, 'rural'), entry.unit)}</td>
+                      <td className="px-4 py-4 font-extrabold text-stone-900">{formatValue(entry.total, entry.unit)}</td>
+                      <td className="px-4 py-4 font-semibold text-stone-600">{formatValue(entry.nfhs5, entry.unit)}</td>
+                      <td className="px-4 py-4 font-semibold text-stone-700">{formatDelta(entry.change, entry.unit)}</td>
+                      <td className="px-4 py-4 font-semibold text-stone-700">{geography.type === 'national' ? 'Benchmark' : formatDelta(isNumber(entry.total) && isNumber(entry.india) ? entry.total - entry.india : null, entry.unit)}</td>
+                      <td className="px-4 py-4">
+                        {quality ? <StatusPill tone="watch">{quality}</StatusPill> : <StatusPill tone={signalTone(entry)}>{signalLabel(entry)}</StatusPill>}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
+        </Card>
+
+        <section className="grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(330px,0.7fr)]">
+          <Card className="p-6">
+            <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.18em] text-teal-700">
+              <Database className="h-4 w-4" />
+              Method and source
+            </div>
+            <h2 className="mt-3 font-display text-2xl font-bold">{nfhsData.source.title}</h2>
+            <p className="mt-3 text-sm leading-7 text-stone-600">
+              This explorer uses a reproducibly extracted subset of {nfhsData.source.selectedIndicatorCount} indicators from the {nfhsData.source.sourceIndicatorCount}-indicator
+              IIPS fact sheets published in {nfhsData.source.publication}. NFHS-6 totals and urban-rural splits are shown alongside NFHS-5 totals where the fact sheet provides them.
+            </p>
+            <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+              <div className="rounded-2xl bg-stone-50 p-4">
+                <strong className="text-stone-800">Small-sample notation</strong>
+                <p className="mt-1 leading-6 text-stone-500">Parenthesised values are based on 25-49 unweighted cases. Asterisks are suppressed because they are based on fewer than 25 unweighted cases.</p>
+              </div>
+              <div className="rounded-2xl bg-stone-50 p-4">
+                <strong className="text-stone-800">What comes next</strong>
+                <p className="mt-1 leading-6 text-stone-500">Use district estimates, RSEs, administrative data, budgets, and qualitative evidence before committing to a programme response.</p>
+              </div>
+            </div>
+          </Card>
+          <Card className="bg-amber-50 p-6">
+            <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.18em] text-amber-800">
+              <Info className="h-4 w-4" />
+              Official reference
+            </div>
+            <p className="mt-3 text-sm leading-7 text-amber-950">
+              Source publisher: {nfhsData.source.publisher}. The PDF citation specifies India and State/UT Fact Sheets and marks results as provisional.
+            </p>
+            <a
+              href="https://www.nfhsiips.in/"
+              target="_blank"
+              rel="noreferrer"
+              className="mt-5 inline-flex items-center gap-2 rounded-full bg-amber-900 px-4 py-2 text-sm font-extrabold text-white transition hover:bg-amber-950"
+            >
+              Visit NFHS portal
+              <ExternalLink className="h-4 w-4" />
+            </a>
+          </Card>
         </section>
       </main>
 
-      <footer className="mx-auto mt-12 grid max-w-7xl grid-cols-1 gap-6 px-6 md:grid-cols-[minmax(0,1.3fr)_minmax(320px,1fr)]">
-        <div className="rounded-[32px] border border-white/70 bg-white/90 p-6 shadow-[0_18px_60px_-36px_rgba(15,23,42,0.45)]">
-          <h4 className="flex items-center gap-2 text-lg font-black tracking-tight text-slate-900">
-            <Database className="h-5 w-5 text-cyan-700" />
-            About this data
-          </h4>
-          <p className="mt-3 text-sm leading-7 text-slate-500">
-            This dashboard visualizes provisional NFHS-6 findings. NFHS-5 and NFHS-6 data are extracted directly from the IIPS May 2026 fact sheets,
-            while NFHS-4 totals are cross-referenced from official national reports for longitudinal context. Some cells show NA where definitions changed
-            between rounds or where data is not available in a directly comparable form.
-          </p>
-        </div>
-
-        <div className="rounded-[32px] bg-slate-900 p-6 text-white shadow-[0_18px_60px_-36px_rgba(15,23,42,0.65)]">
-          <div className="text-xs font-bold uppercase tracking-[0.22em] text-cyan-200">Benchmark workflow</div>
-          <h4 className="mt-2 text-2xl font-black tracking-tight">State comparison view</h4>
-          <p className="mt-3 text-sm leading-6 text-slate-200">
-            Read {selectedState} against India, inspect its widest equity gap, and keep the focus indicator pinned while you move across the table.
-          </p>
-          <a
-            href="#comparison-panel"
-            className="mt-6 inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-bold text-slate-900 transition hover:bg-cyan-50"
-          >
-            Open comparison section
-            <ArrowRight className="h-4 w-4" />
-          </a>
+      <footer className="mt-10 border-t border-stone-200 bg-white/70">
+        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-6 py-6 text-xs leading-5 text-stone-500 sm:flex-row sm:items-center sm:justify-between">
+          <span>NFHS-6 Policy Explorer · descriptive decision support for further investigation</span>
+          <span>Source: IIPS NFHS-6 India and State/UT Fact Sheets · May 2026</span>
         </div>
       </footer>
     </div>

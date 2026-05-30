@@ -1,0 +1,42 @@
+:root {
+  color: #1c1917;
+  background: #fafaf9;
+  font-family: "Manrope", sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+}
+
+button,
+select,
+input {
+  font: inherit;
+}
+
+::selection {
+  color: #fff;
+  background: #0f766e;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f5f5f4;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 2px solid #f5f5f4;
+  border-radius: 999px;
+  background: #a8a29e;
+}

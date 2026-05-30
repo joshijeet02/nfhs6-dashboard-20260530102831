@@ -6,7 +6,13 @@
     <title>NFHS-6 Interactive Dashboard</title>
     <meta
       name="description"
-      content="Interactive NFHS-6 dashboard for comparing states, India benchmarks, and urban-rural gaps."
+      content="Policy-oriented NFHS-6 explorer for comparing State and UT outcomes, India benchmarks, survey trends, and urban-rural gaps."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
     />
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -14,14 +20,15 @@
         theme: {
           extend: {
             fontFamily: {
-              sans: ['ui-sans-serif', 'system-ui', 'sans-serif'],
+              sans: ['Manrope', 'sans-serif'],
+              display: ['Fraunces', 'serif'],
             },
           },
         },
       };
     </script>
   </head>
-  <body class="bg-slate-50">
+  <body class="bg-stone-50">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

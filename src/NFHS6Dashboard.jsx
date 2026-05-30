@@ -257,11 +257,15 @@ const StatusPill = ({ tone = 'neutral', children }) => {
   );
 };
 
-const Card = ({ children, className = '' }) => (
-  <section className={`rounded-[26px] border border-stone-200/80 bg-white shadow-[0_18px_55px_-36px_rgba(41,37,36,0.36)] ${className}`}>
-    {children}
-  </section>
-);
+const Card = ({ children, className = '', surface = 'white' }) => {
+  const surfaceClass = surface === 'none' ? '' : 'bg-white';
+
+  return (
+    <section className={`rounded-[26px] border border-stone-200/80 ${surfaceClass} shadow-[0_18px_55px_-36px_rgba(41,37,36,0.36)] ${className}`}>
+      {children}
+    </section>
+  );
+};
 
 const ChartTooltip = ({ active, payload, label }) => {
   if (!active || !payload?.length) return null;
@@ -621,7 +625,7 @@ const NFHS6Dashboard = () => {
             </div>
           </Card>
 
-          <Card className="overflow-hidden bg-[#123a3a] text-white">
+          <Card surface="none" className="overflow-hidden bg-[#123a3a] text-white">
             <div className="p-6">
               <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.18em] text-teal-200">
                 <Sparkles className="h-4 w-4" />
@@ -851,7 +855,7 @@ const NFHS6Dashboard = () => {
               </div>
             </div>
           </Card>
-          <Card className="bg-amber-50 p-6">
+          <Card surface="none" className="bg-amber-50 p-6">
             <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-[0.18em] text-amber-800">
               <Info className="h-4 w-4" />
               Official reference
